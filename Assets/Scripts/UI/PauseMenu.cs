@@ -20,7 +20,7 @@ namespace NinjaThea.UI
         }
 
         // No pausing once the player is dead: the death animation must reach its Restart event
-        private bool CanPause => GameManager.Instance.GamePlaying && (playerLife == null || !playerLife.IsDead());
+        private bool CanPause => GameManager.Instance.GamePlaying && !StageLoader.Instance.IsLoading && (playerLife == null || !playerLife.IsDead());
 
         private void OnEnable()
         {
@@ -36,6 +36,8 @@ namespace NinjaThea.UI
         {
             // Toggle once per press (started/canceled would toggle again)
             if (!context.performed) return;
+            // Unpausing mid-transition would let the run carry on behind the crossfade
+            if (StageLoader.Instance.IsLoading) return;
             if (Paused)
             {
                 Resume();

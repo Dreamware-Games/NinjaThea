@@ -87,6 +87,9 @@ namespace NinjaThea.Player
             if (!GameManager.Instance.GamePlaying || PauseMenu.Paused)
                 return;
 
+            // Picks up direction changes made while paused
+            horizontalMove = bufferedMove;
+
             if (isGrounded())
                 coyoteTimeCounter = coyoteTime;
             else

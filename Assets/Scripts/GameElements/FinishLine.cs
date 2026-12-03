@@ -1,4 +1,5 @@
 using NinjaThea.Managers;
+using NinjaThea.Player;
 using NinjaThea.Steamworks.NET;
 using UnityEngine;
 
@@ -16,6 +17,7 @@ namespace NinjaThea.GameElements
         private void OnTriggerEnter2D(Collider2D collision)
         {
             if (!collision.gameObject.CompareTag("Player")) return;
+            if (collision.TryGetComponent(out PlayerLife playerLife) && playerLife.IsDead()) return;
 
             if (GameManager.Instance.TasksCompleted)
             {

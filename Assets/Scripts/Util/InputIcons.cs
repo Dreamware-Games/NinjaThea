@@ -4,6 +4,9 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.DualShock;
+using UnityEngine.InputSystem.Switch;
+using NinjaThea.Steamworks.NET;
+using Steamworks;
 
 namespace NinjaThea.Util
 {
@@ -124,11 +127,16 @@ namespace NinjaThea.Util
         private static string GetGamepadText(string path)
         {
             string control = Control(path);
-#if UNITY_STANDALONE_LINUX
-            bool ps = false;
-#else
-            bool ps = CurrentDevice is DualShockGamepad;
-#endif
+            GamepadFamily family = GetGamepadFamily();
+            bool ps = family == GamepadFamily.PlayStation;
+
+            // No Nintendo icons: show the button's own label (Switch "B" sits where Xbox "A" does)
+            if (family == GamepadFamily.Nintendo && (control == "buttonsouth" || control == "buttonwest"))
+            {
+                string label = GetNintendoLabel(path, control);
+                if (!string.IsNullOrEmpty(label)) return Bold(label);
+            }
+
             string sprite = control switch
             {
                 "buttonsouth" => ps ? "ps_cross" : "xbox_a",
@@ -140,6 +148,39 @@ namespace NinjaThea.Util
                 _ => null
             };
             return Resolve(sprite, path, GamepadUnknown);
+        }
+
+        private enum GamepadFamily { Xbox, PlayStation, Nintendo }
+
+        private static GamepadFamily GetGamepadFamily()
+        {
+            // Controller Unity talks to directly (Steam Input off for it)
+#if !UNITY_STANDALONE_LINUX
+            if (CurrentDevice is DualShockGamepad) return GamepadFamily.PlayStation;
+#endif
+            if (CurrentDevice is SwitchProControllerHID) return GamepadFamily.Nintendo;
+
+            // Otherwise it may be Steam Input's emulated Xbox pad: ask Steam what's really behind it
+            return SteamControllerType.Get() switch
+            {
+                ESteamInputType.k_ESteamInputType_PS3Controller or
+                ESteamInputType.k_ESteamInputType_PS4Controller or
+                ESteamInputType.k_ESteamInputType_PS5Controller => GamepadFamily.PlayStation,
+                ESteamInputType.k_ESteamInputType_SwitchProController or
+                ESteamInputType.k_ESteamInputType_SwitchJoyConPair or
+                ESteamInputType.k_ESteamInputType_SwitchJoyConSingle => GamepadFamily.Nintendo,
+                _ => GamepadFamily.Xbox
+            };
+        }
+
+        private static string GetNintendoLabel(string path, string control)
+        {
+            // Read directly by Unity: its Switch layout carries the printed labels
+            if (CurrentDevice is SwitchProControllerHID)
+                return InputControlPath.TryFindControl(CurrentDevice, path)?.displayName;
+            // Through Steam Input: Steam knows which Switch button feeds this Xbox button
+            return SteamControllerType.GetSwitchLabel(
+                control == "buttonsouth" ? EXboxOrigin.k_EXboxOrigin_A : EXboxOrigin.k_EXboxOrigin_X);
         }
 
         // Icon if available; otherwise the control's readable name; otherwise the "unknown" icon.
