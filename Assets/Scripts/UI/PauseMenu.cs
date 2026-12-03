@@ -1,4 +1,5 @@
 using NinjaThea.Managers;
+using NinjaThea.Player;
 using NinjaThea.Steamworks.NET;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -10,6 +11,16 @@ namespace NinjaThea.UI
         public static bool Paused;
 
         [SerializeField] private GameObject pauseMenu;
+
+        private PlayerLife playerLife;
+
+        private void Start()
+        {
+            playerLife = FindAnyObjectByType<PlayerLife>();
+        }
+
+        // No pausing once the player is dead: the death animation must reach its Restart event
+        private bool CanPause => GameManager.Instance.GamePlaying && (playerLife == null || !playerLife.IsDead());
 
         private void OnEnable()
         {
@@ -25,18 +36,19 @@ namespace NinjaThea.UI
         {
             // Toggle once per press (started/canceled would toggle again)
             if (!context.performed) return;
-            if (!GameManager.Instance.GamePlaying) return;
-
             if (Paused)
+            {
                 Resume();
-            else
-                Pause();
+                return;
+            }
+            if (!CanPause) return;
+            Pause();
         }
 
         private void HandleOverlayActiveChanged(bool steamOverlayActive)
         {
             // Only mid-run: pausing during the countdown or stage-end would freeze their coroutines
-            if (!Paused && steamOverlayActive && GameManager.Instance.GamePlaying)
+            if (!Paused && steamOverlayActive && CanPause)
             {
                 Pause();
             }
